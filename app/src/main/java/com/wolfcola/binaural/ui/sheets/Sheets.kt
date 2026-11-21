@@ -238,7 +238,7 @@ private fun PresetRow(
         Column(Modifier.weight(1f)) {
             Text(p.name, style = MaterialTheme.typography.titleMedium, color = accent)
             Text(
-                "${formatHz(p.leftHz, 2)} / ${formatHz(p.rightHz, 2)} Hz · ${formatHz(p.beatHz, 2)} Hz ${p.band.symbol}",
+                "${formatHz(p.leftHz, 2)} / ${formatHz(p.rightHz, 2)} Hz · ${formatHz(kotlin.math.abs(p.beatHz), 2)} Hz ${p.band.symbol}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

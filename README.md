@@ -1,4 +1,4 @@
-# Binaural
+# Binaural Meditation
 
 Real-time binaural beat generator for Android 15+ (Kotlin, Jetpack Compose, Material 3 Expressive, pure-black AMOLED).
 
@@ -52,6 +52,50 @@ gh secret set KEYSTORE_PASSWORD --body "$KP_storePassword"
 gh secret set KEY_ALIAS --body "$KP_keyAlias"
 gh secret set KEY_PASSWORD --body "$KP_keyPassword"
 ```
+
+**Step by step: tag a release and build it on GitHub.**
+1. Make sure all your changes are committed and pushed:
+   ```bash
+   git status
+   git push origin main
+   ```
+   `git status` must show "nothing to commit, working tree clean".
+2. Choose the new version number. It must be higher than the last release. For example, use
+   `1.0.0` for the first release, `1.0.1` for a fix, and `1.1.0` for new features. To see the
+   existing tags:
+   ```bash
+   git tag --list 'v*'
+   ```
+3. Optional: set `appVersionName` in `gradle.properties` to the same number, then commit and push.
+   CI takes the version from the tag, so this step only changes local builds.
+4. Create an annotated tag on the latest commit. Put a `v` before the number:
+   ```bash
+   git tag -a v1.0.0 -m "Release 1.0.0"
+   ```
+5. Push the tag to GitHub. This starts the release build:
+   ```bash
+   git push origin v1.0.0
+   ```
+6. Watch the build:
+   ```bash
+   gh run watch
+   ```
+   You can also open the repository's **Actions** tab on GitHub.
+7. When the build passes, open **Releases** on GitHub, or run `gh release view v1.0.0`.
+   Download `app-release.aab`.
+8. In Play Console, go to **Test and release → Testing → Internal testing → Create new release**.
+   Upload `app-release.aab`, add release notes, then select **Review release → Start rollout**.
+
+If the build fails, fix the problem and push the fix to `main`. Then move the tag to the new
+commit and push it again:
+```bash
+git tag -d v1.0.0
+git push origin :refs/tags/v1.0.0
+git tag -a v1.0.0 -m "Release 1.0.0"
+git push origin v1.0.0
+```
+Do this only if Play does not have the version yet. After Play accepts a version, use a new
+version number for the next upload.
 
 **Play Console checklist (first release).**
 - Create the app, then upload the first AAB by hand to Internal testing. Package names are

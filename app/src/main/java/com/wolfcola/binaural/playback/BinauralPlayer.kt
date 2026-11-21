@@ -145,7 +145,7 @@ class BinauralPlayer(
         val title = preset?.name ?: context.getString(R.string.custom_sound)
         val subtitle = if (s == null) "" else buildString {
             append(formatHz(s.leftHz, 2)).append(" / ").append(formatHz(s.rightHz, 2))
-            append(" · beat ").append(formatHz(s.beatHz, 2))
+            append(" · beat ").append(formatHz(kotlin.math.abs(s.beatHz), 2))
         }
         return MediaMetadata.Builder()
             .setTitle(title)

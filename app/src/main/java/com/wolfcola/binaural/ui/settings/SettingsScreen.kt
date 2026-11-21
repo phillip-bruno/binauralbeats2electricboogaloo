@@ -173,7 +173,7 @@ fun SettingsScreen(
         section("About")
         item {
             Text(
-                "Binaural $versionName\n\n" +
+                "Binaural Meditation $versionName\n\n" +
                     "All sound is synthesized live on your device. Nothing is pre-recorded, downloaded or saved.\n\n" +
                     "Use stereo headphones. If Accessibility → Mono audio is on, binaural beats cannot work.\n\n" +
                     "Not a medical device. Do not use while driving. Ask a doctor first if you have epilepsy, " +

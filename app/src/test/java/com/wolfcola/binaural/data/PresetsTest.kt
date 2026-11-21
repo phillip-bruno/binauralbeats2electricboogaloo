@@ -24,10 +24,20 @@ class PresetsTest {
         for (p in Presets.builtIn) {
             assertTrue(p.id, p.leftHz in defaults.freqMin..defaults.freqMax)
             assertTrue(p.id, p.rightHz in defaults.freqMin..defaults.freqMax)
-            assertTrue(p.id, p.beatHz in defaults.beatMin..defaults.beatMax)
+            assertTrue(p.id, kotlin.math.abs(p.beatHz) in defaults.beatMin..defaults.beatMax)
             assertEquals(p.beatHz, p.rightHz - p.leftHz, 1e-9)
             PresetCategory.valueOf(p.category)
         }
+    }
+
+    @Test fun superDeepSleepMatchesMockup() {
+        val p = Presets.byId("super_deep_sleep")!!
+        assertEquals(55.96, p.leftHz, 1e-9)
+        assertEquals(54.33, p.rightHz, 1e-9)
+        assertEquals(Band.DELTA, p.band)
+        val s = SoundState.from(p)
+        assertEquals(50, s.leftGain)
+        assertEquals(50, s.rightGain)
     }
 
     @Test fun bandClassification() {

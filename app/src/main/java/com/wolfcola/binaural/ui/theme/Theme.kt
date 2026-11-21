@@ -1,12 +1,14 @@
 package com.wolfcola.binaural.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -111,6 +113,9 @@ fun BinauralTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
         typography = AppTypography,
-        content = content,
-    )
+    ) {
+        // Screens draw their own black background instead of using a Surface, so nothing sets
+        // LocalContentColor. Without this, unstyled Text falls back to black: invisible on AMOLED.
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+    }
 }

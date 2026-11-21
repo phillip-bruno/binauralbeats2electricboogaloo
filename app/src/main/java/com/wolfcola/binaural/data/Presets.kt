@@ -36,7 +36,8 @@ data class Preset(
 ) {
     val leftHz: Double get() = carrierHz
     val rightHz: Double get() = carrierHz + beatHz
-    val band: Band get() = Band.of(beatHz)
+    /** Band of the beat magnitude: a preset can have the higher tone in either ear. */
+    val band: Band get() = Band.of(kotlin.math.abs(beatHz))
 }
 
 const val DEFAULT_GAIN = 40
@@ -47,6 +48,12 @@ object Presets {
         Preset(id, name, carrier, beat, desc, min, cat.name, DEFAULT_GAIN, builtIn = true)
 
     val builtIn: List<Preset> = listOf(
+        // From the original mockup: left 55.96 Hz, right 54.33 Hz (1.63 Hz delta), gain 50 per ear.
+        Preset(
+            "super_deep_sleep", "Super Deep Sleep", carrierHz = 55.96, beatHz = 54.33 - 55.96,
+            description = "Very slow delta beat on a very low carrier, intended for deep sleep.",
+            recommendedMinutes = 60, category = PresetCategory.SLEEP.name, gain = 50, builtIn = true,
+        ),
         p("deep_sleep", "Deep Sleep", 174.0, 2.0, 60, PresetCategory.SLEEP, "Slow delta beat on a low, soft carrier, intended for deep sleep."),
         p("sleep", "Sleep", 200.0, 3.0, 45, PresetCategory.SLEEP, "Delta beat for falling asleep."),
         p("lucid", "Lucid Dreaming", 220.0, 5.0, 30, PresetCategory.SLEEP, "Theta beat associated with the hypnagogic state."),
