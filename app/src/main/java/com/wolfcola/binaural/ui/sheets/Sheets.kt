@@ -140,7 +140,7 @@ fun SavePresetDialog(
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             Text(
-                "Only the frequencies and gains are saved. No audio is ever stored.",
+                "The app saves only the frequencies and gains. It does not store audio.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
@@ -205,7 +205,7 @@ fun PresetsSheet(
             }
             if (shown.isEmpty()) item {
                 Text(
-                    "No saved presets yet. Tap “Save current” to keep the sound you're hearing.",
+                    "You have no saved presets. Tap “Save current” to save the sound that plays now.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(24.dp),
                 )
@@ -293,7 +293,7 @@ fun SleepTimerSheet(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    "Counts down while playing, then fades out and stops.",
+                    "The timer counts down while the sound plays. Then the sound fades out and stops.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -360,9 +360,9 @@ fun DisclaimerDialog(onAccept: () -> Unit) {
         title = { Text("Before you listen") },
         text = {
             Text(
-                "Binaural beats need stereo headphones. Keep the volume comfortable.\n\n" +
-                    "Do not use while driving or operating machinery. If you have epilepsy, a seizure " +
-                    "disorder, a heart condition or a pacemaker, talk to a doctor first.\n\n" +
+                "Use stereo headphones. Binaural beats do not work without them. Keep the volume at a comfortable level.\n\n" +
+                    "Do not use this app while you drive or operate machinery. Speak to a doctor before you use " +
+                    "this app if you have epilepsy, a seizure disorder, a heart condition or a pacemaker.\n\n" +
                     "These sounds may help relaxation or focus for some people. They are not a medical treatment."
             )
         },

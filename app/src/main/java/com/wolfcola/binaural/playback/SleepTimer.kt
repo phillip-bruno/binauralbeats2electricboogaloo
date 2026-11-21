@@ -61,7 +61,7 @@ class SleepTimer(
         player().setTimerText(null)
     }
 
-    private fun notificationText(ms: Long): String = "Sleep in ${ceil(ms / 60_000.0).toInt()} min"
+    private fun notificationText(ms: Long): String = "Stops in ${ceil(ms / 60_000.0).toInt()} min"
 
     companion object {
         fun formatClock(ms: Long): String {

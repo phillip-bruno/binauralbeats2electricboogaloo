@@ -120,7 +120,7 @@ fun SettingsScreen(
             }
         }
         item {
-            SwitchRow("Keep beat when moving one ear", "Left / Right mode: moving one wave moves both", s.lockBeat) { v ->
+            SwitchRow("Keep beat when one ear changes", "In Left / Right mode, both tones move together", s.lockBeat) { v ->
                 onUpdate { it.copy(lockBeat = v) }
             }
         }
@@ -128,7 +128,7 @@ fun SettingsScreen(
         item { SwitchRow("Haptic feedback", null, s.haptics) { v -> onUpdate { it.copy(haptics = v) } } }
 
         section("Appearance")
-        item { SwitchRow("Pure black (AMOLED)", "Every surface #000000", s.pureBlack) { v -> onUpdate { it.copy(pureBlack = v) } } }
+        item { SwitchRow("Pure black (AMOLED)", "All surfaces use #000000", s.pureBlack) { v -> onUpdate { it.copy(pureBlack = v) } } }
         item { SwitchRow("Dynamic color", "Use your wallpaper colors", s.dynamicColor) { v -> onUpdate { it.copy(dynamicColor = v) } } }
         if (!s.dynamicColor) item {
             Labeled("Accent") {
@@ -152,14 +152,14 @@ fun SettingsScreen(
                 }
             }
         }
-        item { SwitchRow("Wave visualizer", "Animates only while playing on screen", s.showVisualizer) { v -> onUpdate { it.copy(showVisualizer = v) } } }
+        item { SwitchRow("Wave visualizer", "Moves only when sound plays on screen", s.showVisualizer) { v -> onUpdate { it.copy(showVisualizer = v) } } }
         item { SwitchRow("Large readouts", null, s.largeReadout) { v -> onUpdate { it.copy(largeReadout = v) } } }
 
         section("Playback")
         item {
             SwitchRow(
                 "Play over other audio",
-                "Don't pause for music or calls. Beats keep playing at full volume.",
+                "Do not pause for music or calls. The beat continues at full volume.",
                 s.mixWithOthers,
             ) { v -> onUpdate { it.copy(mixWithOthers = v) } }
         }
@@ -174,9 +174,9 @@ fun SettingsScreen(
         item {
             Text(
                 "Binaural Meditation $versionName\n\n" +
-                    "All sound is synthesized live on your device. Nothing is pre-recorded, downloaded or saved.\n\n" +
-                    "Use stereo headphones. If Accessibility → Mono audio is on, binaural beats cannot work.\n\n" +
-                    "Not a medical device. Do not use while driving. Ask a doctor first if you have epilepsy, " +
+                    "The app makes all sound live on your device. It does not use recordings, and it does not download or save sound.\n\n" +
+                    "Use stereo headphones. Make sure that Accessibility → Mono audio is off. Binaural beats do not work with mono audio.\n\n" +
+                    "This app is not a medical device. Do not use it while you drive. Speak to a doctor before you use it if you have epilepsy, " +
                     "a seizure disorder, a heart condition or a pacemaker.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
