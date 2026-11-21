@@ -1,6 +1,11 @@
 package com.wolfcola.binaural.ui.main
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -154,6 +159,8 @@ fun MainScreen(
                 .padding(horizontal = 16.dp)
                 .padding(top = 12.dp, bottom = 112.dp), // room for the floating toolbar
         ) {
+            PresetHeader(sound, d, settings, onPresets)
+            if (settings.showVisualizer) BeatVisualizer(sound, audible)
             when (settings.mode) {
                 FreqMode.INDEPENDENT -> {
                     WaveCard(
@@ -162,8 +169,6 @@ fun MainScreen(
                         onHz = editor::setLeft,
                         onEdit = { onEdit(EditTarget.LEFT) },
                     ) { GainSlider("Gain:", sound.leftGain, editor::setLeftGain, haptics) }
-                    if (settings.showVisualizer) BeatVisualizer(sound, audible)
-                    BeatLabel(sound, d, settings)
                     WaveCard(
                         EditTarget.RIGHT.title, sound.rightHz, settings.freqMin, settings.freqMax, d, settings.largeReadout, haptics,
                         onStep = { dir, m -> editor.setRight(editor.stepped(sound.rightHz, dir, m)) },
@@ -185,8 +190,6 @@ fun MainScreen(
                             GainSlider("Right:", sound.rightGain, editor::setRightGain, haptics)
                         }
                     }
-                    if (settings.showVisualizer) BeatVisualizer(sound, audible)
-                    BeatLabel(sound, d, settings)
                     WaveCard(
                         EditTarget.BEAT.title, abs(sound.beatHz), settings.beatMin, settings.beatMax, d, settings.largeReadout, haptics,
                         onStep = { dir, m -> editor.setBeat(editor.stepped(abs(sound.beatHz), dir, m)) },
@@ -217,20 +220,53 @@ fun MainScreen(
     }
 }
 
+/**
+ * Top of the main screen: the selected preset's name and description, large and centred, with the
+ * beat and band under them. Tap it to open the presets sheet.
+ */
 @Composable
-private fun BeatLabel(sound: SoundState, decimals: Int, settings: AppSettings) {
-    val name = Presets.byId(sound.presetId, settings.userPresets)?.name
-    val band = Band.of(abs(sound.beatHz))
-    Text(
-        text = buildString {
-            if (name != null) append(name).append(" · ")
-            append("Beat ").append(formatHz(abs(sound.beatHz), decimals)).append(" Hz · ").append(band.label)
-        },
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-    )
+private fun PresetHeader(sound: SoundState, decimals: Int, settings: AppSettings, onPresets: () -> Unit) {
+    val preset = Presets.byId(sound.presetId, settings.userPresets)
+    val beat = abs(sound.beatHz)
+    val band = Band.of(beat)
+    val title = preset?.name ?: "Custom"
+    val description = when {
+        preset == null -> "Your own frequencies. Tap here to choose a preset."
+        preset.description.isNotBlank() -> preset.description
+        else -> null
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClickLabel = "Choose a preset", role = Role.Button, onClick = onPresets)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (description != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Beat ${formatHz(beat, decimals)} Hz · ${band.label}",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 @Composable
@@ -250,7 +286,7 @@ private fun HeadphonesHint() {
 }
 
 /**
- * Wave line between the cards. The beat is shown *spatially* (an envelope along the line) and the
+ * Wave line under the preset header. The beat is shown *spatially* (an envelope along the line) and the
  * line scrolls slowly, so there is never a 3–30 Hz flicker (photosensitivity-safe). Animates only
  * while playing and the UI is STARTED, at a requested 30 fps, and reads its phase in the draw
  * phase only (no recomposition per frame).
