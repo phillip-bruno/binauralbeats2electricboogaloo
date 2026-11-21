@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,6 +9,32 @@ plugins {
 kotlin {
     jvmToolchain(21)
 }
+
+// ---- Versioning -------------------------------------------------------------------------------
+// Single source of truth is the version name (gradle.properties `appVersionName`, overridden in CI
+// from the git tag: v1.2.3 -> -PappVersionName=1.2.3). versionCode is derived so it always
+// increases with the version: 1.2.3 -> 1_002_003. Play caps versionCode at 2_100_000_000.
+val appVersionName: String = providers.gradleProperty("appVersionName").getOrElse("1.0.0")
+val appVersionCode: Int = run {
+    val m = Regex("""^(\d+)\.(\d+)\.(\d+)$""").matchEntire(appVersionName)
+        ?: error("appVersionName must be MAJOR.MINOR.PATCH, got '$appVersionName'")
+    val (major, minor, patch) = m.destructured
+    require(minor.toInt() < 1000 && patch.toInt() < 1000) { "minor/patch must be < 1000" }
+    major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
+}
+
+// ---- Upload-key signing -----------------------------------------------------------------------
+// Precedence: environment variables (CI) > keystore.properties (local, git-ignored).
+// Play App Signing re-signs for distribution; this is only the *upload* key.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+fun signingValue(env: String, prop: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+
+val uploadStoreFile: File? = signingValue("KEYSTORE_FILE", "storeFile")?.let { rootProject.file(it) }
+val hasUploadKey: Boolean = uploadStoreFile?.isFile == true
 
 android {
     namespace = "com.wolfcola.binaural"
@@ -18,25 +46,26 @@ android {
         applicationId = "com.wolfcola.binaural"
         minSdk = 35
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "${rootProject.projectDir}/release-key.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("KEY_ALIAS") ?: "binaural"
-            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = uploadStoreFile
+                storePassword = signingValue("KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("KEY_ALIAS", "keyAlias") ?: "upload"
+                keyPassword = signingValue("KEY_PASSWORD", "keyPassword")
+            }
         }
     }
 
     buildTypes {
         release {
-            val releaseSigning = signingConfigs.getByName("release")
-            // Fall back to debug signing locally so `assembleRelease` still works without a keystore.
-            signingConfig = if (releaseSigning.storeFile?.exists() == true) releaseSigning
-                else signingConfigs.getByName("debug")
+            // Without an upload key, release APKs are debug-signed so they still install for local
+            // testing; the Play bundle tasks refuse to run in that case (see guard below).
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -49,6 +78,18 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+// Never produce a debug-signed AAB: Play would reject it, or worse, it could be mistaken for a
+// real release. Captures a plain Boolean so it stays configuration-cache safe.
+tasks.matching { it.name == "signReleaseBundle" }.configureEach {
+    val ok = hasUploadKey
+    doFirst {
+        if (!ok) throw GradleException(
+            "No upload key configured. Create keystore.properties (see README → Releasing) " +
+                "or set KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD."
+        )
     }
 }
 

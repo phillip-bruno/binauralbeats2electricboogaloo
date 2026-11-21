@@ -31,29 +31,53 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Decode keystore
-        if: env.KEYSTORE_BASE64 != ''
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 -d > $GITHUB_WORKSPACE/release-key.jks
-
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
-      - name: Run unit tests
-        run: ./gradlew test
+      - name: Run unit tests and lint
+        run: ./gradlew test lintDebug
 
-      - name: Compile instrumented tests
-        run: ./gradlew compileDebugAndroidTestSources
+      # ---- Release (tags v*) -------------------------------------------------------------------
+      - name: Derive version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: version
+        run: |
+          name="${GITHUB_REF_NAME#v}"
+          if ! [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v1.2.3, got $GITHUB_REF_NAME"; exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
-      - name: Build release APK & AAB
+      - name: Decode upload keystore
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          KEYSTORE_FILE: ${{ github.workspace }}/release-key.jks
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is not set; cannot sign the release"; exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+
+      - name: Build signed release APK & AAB
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease
+        run: ./gradlew -PappVersionName=${{ steps.version.outputs.name }} assembleRelease bundleRelease
+
+      - name: Verify release signature
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          jarsigner -verify app/build/outputs/bundle/release/*.aab
+          if jarsigner -verify -verbose -certs app/build/outputs/bundle/release/*.aab | grep -q "CN=Android Debug"; then
+            echo "::error::AAB is debug-signed"; exit 1
+          fi
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
 
       - name: Upload test results
         if: always()

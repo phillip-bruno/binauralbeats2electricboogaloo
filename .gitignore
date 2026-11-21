@@ -61,3 +61,6 @@ personal
 personal.pub
 *.pem
 id_*
+
+# Upload-key signing config (local only)
+keystore.properties
