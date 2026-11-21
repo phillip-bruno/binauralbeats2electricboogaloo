@@ -1,5 +1,11 @@
 package com.wolfcola.binaural.ui.main
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -183,12 +189,20 @@ fun HzReadout(
                 tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp),
             )
         }
+        val style = if (large) ReadoutLarge else MaterialTheme.typography.displaySmall
         Text(
-            text = formatHz(hz, decimals) + "Hz",
-            style = if (large) ReadoutLarge else MaterialTheme.typography.displaySmall,
+            // Smaller unit, and shrink to fit: "1499.99 Hz" must fit between the stepper pills on a
+            // 360 dp phone without clipping.
+            text = buildAnnotatedString {
+                append(formatHz(hz, decimals))
+                withStyle(SpanStyle(fontSize = 0.5.em)) { append(" Hz") }
+            },
+            style = style,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
         )
     }
 }

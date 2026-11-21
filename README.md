@@ -110,6 +110,19 @@ version number for the next upload.
 - New personal developer accounts must run a closed test with a minimum of 12 testers for 14 days.
   After this test, you can apply for production access.
 
+## Play listing images
+Run this command to make the store images from the real UI:
+```bash
+./gradlew :app:testDebugUnitTest -Pscreenshots
+```
+The command writes the images to `app/build/play-listing/`:
+- the 512 x 512 icon
+- the 1024 x 500 feature graphic
+- the captioned 1080 x 1920 phone screenshots
+- the plain screenshots
+
+Robolectric draws the images on the JVM. A normal `test` run skips this step.
+
 ## Device checks
 ```bash
 adb shell dumpsys media.audio_flinger | grep -iE "deep|underrun"   # track on deep-buffer output, 0 underruns

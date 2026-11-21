@@ -78,6 +78,23 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true // Robolectric (Play listing screenshots)
+    }
+}
+
+// Play listing images render on the JVM (Robolectric native graphics + Roborazzi). They are
+// slow and download an Android runtime, so they only run on request:
+//   ./gradlew :app:testDebugUnitTest -Pscreenshots   -> app/build/play-listing/
+val screenshots = providers.gradleProperty("screenshots").isPresent
+val screenshotDir = layout.buildDirectory.dir("play-listing").get().asFile.absolutePath
+tasks.withType<Test>().configureEach {
+    if (screenshots) {
+        filter { includeTestsMatching("com.wolfcola.binaural.screenshots.*") }
+        systemProperty("roborazzi.test.record", "true")
+        systemProperty("binaural.screenshots.dir", screenshotDir)
+        outputs.upToDateWhen { false }
+    } else {
+        exclude("com/wolfcola/binaural/screenshots/**")
     }
 }
 
@@ -115,4 +132,10 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
