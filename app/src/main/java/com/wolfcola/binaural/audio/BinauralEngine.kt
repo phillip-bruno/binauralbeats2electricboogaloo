@@ -14,7 +14,9 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sign
 
 /**
  * Real-time binaural generator. Owns one [AudioTrack] in power-saving (deep buffer) mode.
@@ -73,6 +75,18 @@ class BinauralEngine(context: Context) {
     private val fadeDoneRunnable = Runnable { onFadeOutDone() }
     private var fadeDoneAction: (() -> Unit)? = null
     private var fadeIsTimer = false
+    // The duck ramp runs on the main thread: the engine thread blocks in write() for up to
+    // 250 ms per chunk with the screen off, which would slow the ramp ~5x. setVolume is thread-safe.
+    private var duckTarget = 1f
+    @Volatile private var duckLevel = 1f
+    private val duckStep = object : Runnable {
+        override fun run() {
+            val d = duckTarget - duckLevel
+            duckLevel = if (abs(d) <= DUCK_STEP) duckTarget else duckLevel + DUCK_STEP * sign(d)
+            setTrackVolume(track, duckLevel)
+            if (duckLevel != duckTarget) main.postDelayed(this, DUCK_STEP_MS)
+        }
+    }
 
     // ---- public API (any thread) -----------------------------------------------------------
 
@@ -82,6 +96,20 @@ class BinauralEngine(context: Context) {
 
     fun currentParams(): EngineParams = params
 
+    /** True while this engine has an AudioTrack (playing or fading out). Any thread. */
+    val outputActive: Boolean get() = track != null
+
+    /**
+     * Lower the beats (−12 dB) while other audio plays, or restore them. Ramps the track volume
+     * over ~600 ms. Track volume is applied in the system mixer, after our deep buffer, so the
+     * change is heard at once even with a 1 s buffer. It multiplies with the VolumeShaper fades.
+     */
+    fun setDuck(on: Boolean) = main.post {
+        duckTarget = if (on) DUCK_VOLUME else 1f
+        main.removeCallbacks(duckStep)
+        duckStep.run()
+    }
+
     fun play() = handler.post { startInternal() }
 
     /** Fade out over [fadeMs] then stop and release the track. */
@@ -89,9 +117,14 @@ class BinauralEngine(context: Context) {
         when (state) {
             State.PLAYING -> beginFadeOut(fadeMs, perceptual = false) { stopInternal() }
             State.FADING_OUT -> if (fadeIsTimer) {
-                // User pause during the sleep-timer fade: the timer is consumed; finish quickly.
-                clearTimer()
-                beginFadeOut(fadeMs, perceptual = false) { stopInternal() }
+                // Pause (user, call or focus loss) during the sleep-timer fade: end the timer now
+                // with a quick fade and report it finished, so playback can't resume after a call
+                // with no timer.
+                beginFadeOut(fadeMs, perceptual = false) {
+                    stopInternal()
+                    clearTimer()
+                    main.post { listener?.onTimerFinished() }
+                }
             }
             State.STOPPED -> Unit
         }
@@ -313,10 +346,14 @@ class BinauralEngine(context: Context) {
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING)
             .setBufferSizeInBytes(sampleRate * 2 * 4) // 1 s of stereo float
             .build()
-            .also { applyBufferSize(it) }
+            .also { applyBufferSize(it); setTrackVolume(it, duckLevel) }
     } catch (e: Exception) {
         Log.e(TAG, "Unable to create AudioTrack", e)
         null
+    }
+
+    private fun setTrackVolume(t: AudioTrack?, v: Float) {
+        try { t?.setVolume(v) } catch (_: IllegalStateException) { }
     }
 
     private fun applyBufferSize(t: AudioTrack) {
@@ -353,5 +390,8 @@ class BinauralEngine(context: Context) {
         private const val FOREGROUND_BUFFER_S = 0.15
         private const val MIN_CHUNK = 256
         private const val MAX_REBUILDS = 3
+        private const val DUCK_VOLUME = 0.25f // −12 dB
+        private const val DUCK_STEP_MS = 50L
+        private const val DUCK_STEP = (1f - DUCK_VOLUME) / 12f // 12 steps × 50 ms ≈ 600 ms
     }
 }

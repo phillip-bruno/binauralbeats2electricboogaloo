@@ -7,6 +7,14 @@ enum class FreqMode { CARRIER_BEAT, INDEPENDENT;
     companion object { fun parse(s: String) = entries.firstOrNull { it.name == s } ?: CARRIER_BEAT }
 }
 
+/**
+ * What the beats do when another app plays audio (an audiobook, music, a video). Binaural beats
+ * are often layered under other audio, so the default is to keep playing.
+ */
+enum class OtherAudio { KEEP, LOWER, PAUSE;
+    companion object { fun parse(s: String) = entries.firstOrNull { it.name == s } ?: KEEP }
+}
+
 /** The live sound: what the engine is (or would be) playing. */
 @Serializable
 data class SoundState(
@@ -54,13 +62,15 @@ data class AppSettings(
     val largeReadout: Boolean = false,
 
     // Playback
-    val mixWithOthers: Boolean = false,
+    // Replaces the old `mixWithOthers` boolean; that key is ignored when old settings load.
+    val otherAudio: String = OtherAudio.KEEP.name,
     val timerMinutes: Int = 30,
     val timerFadeSeconds: Int = 30,
 
     val disclaimerAccepted: Boolean = false,
 ) {
     val mode: FreqMode get() = FreqMode.parse(freqMode)
+    val otherAudioMode: OtherAudio get() = OtherAudio.parse(otherAudio)
 
     /** The sound to load at launch: chosen preset, or last used. */
     fun launchSound(): SoundState {

@@ -8,9 +8,9 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Audio focus. Default behaves like a normal player: a call or other transient focus loss
- * suppresses playback and it resumes afterwards; a permanent loss pauses. Ducking is done by the
- * system. "Play over other audio" skips focus entirely (beats keep playing at full level).
+ * Audio focus, used only in the "Pause" mode of "When other audio plays". It behaves like a normal
+ * player: a call or other transient focus loss suppresses playback and it resumes afterwards; a
+ * permanent loss (another media app starts) pauses. The other modes never take focus.
  */
 class FocusController(
     context: Context,
@@ -42,14 +42,23 @@ class FocusController(
         .setOnAudioFocusChangeListener(listener, Handler(Looper.getMainLooper()))
         .build()
 
-    fun request(mixWithOthers: Boolean): Result {
-        if (mixWithOthers) { abandon(); return Result.GRANTED }
+    fun request(): Result {
         if (holding) return Result.GRANTED
         return when (am.requestAudioFocus(request)) {
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> { holding = true; Result.GRANTED }
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Result.DELAYED
             else -> Result.FAILED
         }
+    }
+
+    /**
+     * Ask the platform again even if we think we hold focus. Used when the user presses Play
+     * while a transient loss keeps us silent (like ExoPlayer's AudioFocusManager).
+     */
+    fun reclaim(): Result = when (am.requestAudioFocus(request)) {
+        AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> { holding = true; Result.GRANTED }
+        AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Result.DELAYED
+        else -> Result.FAILED
     }
 
     fun abandon() {
