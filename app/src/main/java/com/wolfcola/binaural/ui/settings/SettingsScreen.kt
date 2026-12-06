@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.wolfcola.binaural.R
 import com.wolfcola.binaural.data.AppSettings
 import com.wolfcola.binaural.data.FreqMode
+import com.wolfcola.binaural.data.OtherAudio
 import com.wolfcola.binaural.data.LAUNCH_LAST_USED
 import com.wolfcola.binaural.data.Presets
 import com.wolfcola.binaural.ui.format.formatHz
@@ -157,11 +158,22 @@ fun SettingsScreen(
 
         section("Playback")
         item {
-            SwitchRow(
-                "Play over other audio",
-                "Do not pause for music or calls. The beat continues at full volume.",
-                s.mixWithOthers,
-            ) { v -> onUpdate { it.copy(mixWithOthers = v) } }
+            val modes = OtherAudio.entries
+            Labeled("When other audio plays") {
+                Segmented(listOf("Keep", "Lower", "Pause"), modes.indexOf(s.otherAudioMode)) { i ->
+                    onUpdate { it.copy(otherAudio = modes[i].name) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when (s.otherAudioMode) {
+                        OtherAudio.KEEP -> "The beats continue at the same volume. They stop during calls."
+                        OtherAudio.LOWER -> "The beats become quieter while other audio plays. They stop during calls."
+                        OtherAudio.PAUSE -> "The beats stop when another app plays audio."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         section("Launch with")

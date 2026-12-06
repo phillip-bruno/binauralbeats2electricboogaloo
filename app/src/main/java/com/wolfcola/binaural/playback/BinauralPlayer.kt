@@ -17,6 +17,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.wolfcola.binaural.R
 import com.wolfcola.binaural.audio.BinauralEngine
+import com.wolfcola.binaural.data.OtherAudio
 import com.wolfcola.binaural.data.Presets
 import com.wolfcola.binaural.data.SettingsRepository
 import com.wolfcola.binaural.data.SoundState
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -49,8 +52,10 @@ class BinauralPlayer(
     private var requestedPlaying = false
     private var timerText: String? = null
     private var noisyRegistered = false
-    /** playWhenReady stays true but audio is held back (call / delayed focus). */
+    /** playWhenReady stays true but audio is held back (call / transient or delayed focus). */
     private var focusSuppressed = false
+    /** "When other audio plays" mode applied to the current playback session. */
+    private var otherAudio = OtherAudio.KEEP
     private var error: PlaybackException? = null
 
     private val _requested = MutableStateFlow(false)
@@ -78,13 +83,79 @@ class BinauralPlayer(
         },
     )
 
+    // KEEP / LOWER modes: no audio focus, so calls and other players are watched directly.
+    private val calls = CallMonitor(context) { applyPolicy() }
+    private val others = OtherAudioMonitor(context, ownActive = { engine.outputActive }) { applyPolicy() }
+
+    private fun currentOtherAudio(): OtherAudio = settings.settings.value?.otherAudioMode ?: OtherAudio.KEEP
+
+    /** Start focus or monitors for [otherAudio]. Returns false if PAUSE mode was refused focus. */
+    private fun startAudioPolicy(): Boolean {
+        if (otherAudio == OtherAudio.PAUSE) {
+            return when (focus.request()) {
+                FocusController.Result.GRANTED -> { focusSuppressed = false; true }
+                // Keep playWhenReady (so Media3 keeps the foreground service) and wait for GAIN.
+                FocusController.Result.DELAYED -> { focusSuppressed = true; true }
+                FocusController.Result.FAILED -> false
+            }
+        }
+        focus.abandon()
+        calls.start()
+        if (otherAudio == OtherAudio.LOWER) others.start() else others.stop()
+        val d = OtherAudioPolicy.decide(otherAudio, calls.inCall, others.otherActive)
+        focusSuppressed = d.suppressed
+        engine.setDuck(d.duck)
+        return true
+    }
+
+    private fun stopAudioPolicy() {
+        focus.abandon()
+        calls.stop()
+        others.stop()
+        engine.setDuck(false)
+    }
+
+    /** A call started or ended, or other audio started or stopped (KEEP / LOWER only). */
+    private fun applyPolicy() {
+        if (!requestedPlaying || otherAudio == OtherAudio.PAUSE) return
+        val d = OtherAudioPolicy.decide(otherAudio, calls.inCall, others.otherActive)
+        engine.setDuck(d.duck)
+        if (d.suppressed == focusSuppressed) return
+        focusSuppressed = d.suppressed
+        if (d.suppressed) engine.pause() else engine.play()
+        updateNoisyReceiver()
+        invalidateState()
+    }
+
+    /** The user changed "When other audio plays" while playback is requested: apply it now. */
+    private fun onOtherAudioChanged(mode: OtherAudio) {
+        if (mode == otherAudio) return
+        otherAudio = mode
+        if (!requestedPlaying) return
+        // Another app already plays: PAUSE means the beats stop. Taking focus now would stop the
+        // other app instead.
+        if (mode == OtherAudio.PAUSE && others.otherActiveNow()) {
+            pauseInternal()
+            return
+        }
+        stopAudioPolicy()
+        val wasSuppressed = focusSuppressed
+        // PAUSE refused focus (e.g. during a call): keep playing without focus instead of stopping.
+        if (!startAudioPolicy()) focusSuppressed = false
+        if (focusSuppressed != wasSuppressed) {
+            if (focusSuppressed) engine.pause() else engine.play()
+            updateNoisyReceiver()
+        }
+        invalidateState()
+    }
+
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && requestedPlaying) {
                 engine.muteNow()
                 requestedPlaying = false
                 focusSuppressed = false
-                focus.abandon()
+                stopAudioPolicy()
                 updateNoisyReceiver()
                 invalidateState()
             }
@@ -99,7 +170,7 @@ class BinauralPlayer(
                 focusSuppressed = false
                 active = false
                 error = PlaybackException("Audio output failed", null, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)
-                focus.abandon()
+                stopAudioPolicy()
                 updateNoisyReceiver()
                 invalidateState()
             }
@@ -108,6 +179,12 @@ class BinauralPlayer(
         scope.launch {
             combine(sounds.settledSound, settings.settings) { s, _ -> s }.collect { invalidateState() }
         }
+        scope.launch {
+            settings.settings.filterNotNull().map { it.otherAudioMode }.distinctUntilChanged()
+                .collect { onOtherAudioChanged(it) }
+        }
+        // Our own track starting or stopping changes the "other players" count.
+        scope.launch { engine.playing.collect { others.refresh() } }
     }
 
     /** Called ~1/min by the sleep timer UI/clock to refresh the notification subtitle. */
@@ -194,20 +271,21 @@ class BinauralPlayer(
             return
         }
         error = null
-        val mix = settings.settings.value?.mixWithOthers ?: false
-        when (focus.request(mix)) {
-            FocusController.Result.GRANTED -> {
-                focusSuppressed = false
-                engine.play()
-            }
-            // Keep playWhenReady (so Media3 keeps the foreground service) and wait for GAIN.
-            FocusController.Result.DELAYED -> focusSuppressed = true
-            FocusController.Result.FAILED -> {
-                // Refused (e.g. during a call): end cleanly so a media-button start can't hang the FGS.
+        if (!requestedPlaying) {
+            otherAudio = currentOtherAudio()
+            if (!startAudioPolicy()) {
+                // PAUSE mode refused focus (e.g. during a call): end cleanly so a media-button
+                // start can't hang the foreground service.
                 stopInternal()
                 return
             }
+        } else if (focusSuppressed && otherAudio == OtherAudio.PAUSE &&
+            focus.reclaim() == FocusController.Result.GRANTED
+        ) {
+            focusSuppressed = false
         }
+        // In a call (KEEP / LOWER) or waiting for delayed focus: stay "playing" but silent.
+        if (!focusSuppressed) engine.play()
         active = true
         requestedPlaying = true
         updateNoisyReceiver()
@@ -217,7 +295,7 @@ class BinauralPlayer(
     private fun pauseInternal() {
         requestedPlaying = false
         focusSuppressed = false
-        focus.abandon()
+        stopAudioPolicy()
         engine.pause()
         updateNoisyReceiver()
         invalidateState()
@@ -230,13 +308,15 @@ class BinauralPlayer(
         active = false
         timerText = null
         engine.cancelTimer()
-        focus.abandon()
+        stopAudioPolicy()
         updateNoisyReceiver()
         invalidateState()
     }
 
     private fun updateNoisyReceiver() {
-        val listening = requestedPlaying && !focusSuppressed
+        // Stay registered while suppressed: unplugging during a call must still pause, or the
+        // beats would resume on the loudspeaker afterwards.
+        val listening = requestedPlaying
         if (listening && !noisyRegistered) {
             context.registerReceiver(
                 noisyReceiver,

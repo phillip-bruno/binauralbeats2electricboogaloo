@@ -18,6 +18,23 @@ class AppSettingsSerializerTest {
         assertEquals(s, AppSettingsSerializer.decode(out.toByteArray()))
     }
 
+    @Test fun oldMixWithOthersKeyIsIgnoredAndDefaultIsKeepPlaying() {
+        for (old in listOf("true", "false")) {
+            val s = AppSettingsSerializer.decode("""{"mixWithOthers":$old,"stepHz":1.0}""".toByteArray())
+            assertEquals(OtherAudio.KEEP, s.otherAudioMode)
+            assertEquals(1.0, s.stepHz, 0.0)
+        }
+    }
+
+    @Test fun otherAudioRoundTripsAndUnknownFallsBack() = runTest {
+        for (m in OtherAudio.entries) {
+            val out = ByteArrayOutputStream()
+            AppSettingsSerializer.writeTo(AppSettings(otherAudio = m.name), out)
+            assertEquals(m, AppSettingsSerializer.decode(out.toByteArray()).otherAudioMode)
+        }
+        assertEquals(OtherAudio.KEEP, AppSettings(otherAudio = "SOMETHING_NEW").otherAudioMode)
+    }
+
     @Test fun emptyFileGivesDefaults() = assertEquals(AppSettings(), AppSettingsSerializer.decode(ByteArray(0)))
 
     @Test fun unknownKeysAndBadEnumsAreTolerated() {

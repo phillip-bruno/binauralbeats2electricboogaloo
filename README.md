@@ -8,7 +8,8 @@ The app synthesizes all audio live (`audio/SynthCore.kt` → `AudioTrack`, with 
 - Carrier + Beat controls, or independent Left / Right controls (Settings → Frequency mode)
 - 15 built-in presets (default: **Healing**, 528 Hz + 7.83 Hz), user presets, and a launch preset that you can change (★ in Presets or Settings → Launch with)
 - Sleep timer with a perceptual fade-out. The timer counts only played time and uses no alarms or wakelocks.
-- Background playback through Media3: notification, lock screen, Bluetooth buttons, audio focus, and pause when you disconnect the headphones
+- Background playback through Media3: notification, lock screen, Bluetooth buttons, and pause when you disconnect the headphones
+- "When other audio plays" setting: **Keep** (default; the beats play under an audiobook or music), **Lower** (the beats become quieter while other audio plays) or **Pause**. In every mode the beats stop during phone and VoIP calls, then continue
 - Settings for step size, decimals, slider ranges, lock beat, linked gain, haptics, dynamic color / accent, pure black, visualizer and large readouts
 
 ## Build (this machine)
