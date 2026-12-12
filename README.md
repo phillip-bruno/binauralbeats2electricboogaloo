@@ -111,6 +111,22 @@ version number for the next upload.
 - New personal developer accounts must run a closed test with a minimum of 12 testers for 14 days.
   After this test, you can apply for production access.
 
+## UI tests
+The UI tests run on the JVM with Robolectric, together with the other unit tests (`./gradlew test`).
+- **Behavior tests** (`app/src/test/.../ui/`): each screen, sheet and dialog with fake callbacks, and
+  whole flows (presets, save/rename/delete, sleep timer, settings, back) through `AppContent` with a fake `AppActions`.
+- **Screenshot tests** (`app/src/test/.../ui/snapshots/`): Roborazzi compares the real UI with the golden
+  PNGs in `app/src/test/screenshots/`. CI fails when they differ.
+
+```bash
+./gradlew :app:verifyRoborazziDebug    # compare with the goldens (what CI runs)
+./gradlew :app:compareRoborazziDebug   # write diff images to app/build/outputs/roborazzi/
+./gradlew :app:recordRoborazziDebug    # re-record the goldens
+```
+When you change the UI on purpose, re-record the goldens, look at the new PNGs, and commit them
+in the same commit as the UI change. If CI fails on a screenshot, download the `test-results` artifact:
+it contains the diff images.
+
 ## Play listing images
 Run this command to make the store images from the real UI:
 ```bash

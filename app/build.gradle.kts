@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -80,6 +81,13 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true // Robolectric (Play listing screenshots)
     }
+}
+
+// UI screenshot goldens (com.wolfcola.binaural.ui.snapshots) live in src/test/screenshots and are
+// committed. CI runs verifyRoborazziDebug; after an intended UI change, run recordRoborazziDebug
+// and commit the new PNGs with the change. compareRoborazziDebug writes diffs to build/outputs/roborazzi.
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
 }
 
 // Play listing images render on the JVM (Robolectric native graphics + Roborazzi). They are

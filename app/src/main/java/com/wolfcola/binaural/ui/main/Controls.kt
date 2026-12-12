@@ -3,6 +3,11 @@ package com.wolfcola.binaural.ui.main
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.text.TextAutoSize
@@ -25,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -117,7 +123,7 @@ fun StepperPill(
         color = Color.Transparent,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .size(width = 88.dp, height = 48.dp)
+            .size(width = PILL_WIDTH, height = 48.dp)
             .clip(CircleShape)
             .semantics {
                 role = Role.Button
@@ -166,6 +172,20 @@ fun StepperPill(
     }
 }
 
+/** "528.00 Hz", with a smaller unit. */
+fun readoutText(hz: Double, decimals: Int): AnnotatedString = buildAnnotatedString {
+    append(formatHz(hz, decimals))
+    withStyle(SpanStyle(fontSize = 0.5.em)) { append(" Hz") }
+}
+
+/** The readout shrinks to fit, down to this size; below it the card stacks the readout above the pills. */
+private val READOUT_MIN_SIZE = 16.sp
+private val PILL_WIDTH = 88.dp
+private val READOUT_PADDING = 4.dp
+
+@Composable
+private fun readoutStyle(large: Boolean): TextStyle = if (large) ReadoutLarge else MaterialTheme.typography.displaySmall
+
 @Composable
 fun HzReadout(
     title: String,
@@ -179,7 +199,7 @@ fun HzReadout(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clickable(onClickLabel = "Edit $title", role = Role.Button, onClick = onEdit)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = READOUT_PADDING),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -189,20 +209,17 @@ fun HzReadout(
                 tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp),
             )
         }
-        val style = if (large) ReadoutLarge else MaterialTheme.typography.displaySmall
+        val style = readoutStyle(large)
         Text(
             // Smaller unit, and shrink to fit: "1499.99 Hz" must fit between the stepper pills on a
             // 360 dp phone without clipping.
-            text = buildAnnotatedString {
-                append(formatHz(hz, decimals))
-                withStyle(SpanStyle(fontSize = 0.5.em)) { append(" Hz") }
-            },
+            text = readoutText(hz, decimals),
             style = style,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = READOUT_MIN_SIZE, maxFontSize = style.fontSize, stepSize = 1.sp),
         )
     }
 }
@@ -252,9 +269,10 @@ fun GainSlider(
     modifier: Modifier = Modifier,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
+        // Minimum widths keep the sliders aligned; with a large font scale the texts grow instead of wrapping.
         Text(
-            label, style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(64.dp),
+            label, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.widthIn(min = 64.dp).padding(end = 4.dp),
         )
         Slider(
             value = gain.toFloat(),
@@ -271,8 +289,8 @@ fun GainSlider(
                 },
         )
         Text(
-            "$gain", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(36.dp),
+            "$gain", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End, maxLines = 1,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(min = 36.dp),
         )
     }
 }
@@ -300,14 +318,37 @@ fun WaveCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                StepperPill(R.drawable.ic_remove, "Decrease $title", { m -> onStep(-1, m) }, haptics)
-                HzReadout(title, hz, decimals, largeReadout, onEdit, Modifier.weight(1f))
-                StepperPill(R.drawable.ic_add, "Increase $title", { m -> onStep(+1, m) }, haptics)
+            val decrease = @Composable { StepperPill(R.drawable.ic_remove, "Decrease $title", { m -> onStep(-1, m) }, haptics) }
+            val increase = @Composable { StepperPill(R.drawable.ic_add, "Increase $title", { m -> onStep(+1, m) }, haptics) }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // With a large font scale even the smallest readout can be wider than the room between
+                // the pills; then the readout gets its own row, so it never clips.
+                val measurer = rememberTextMeasurer()
+                val style = readoutStyle(largeReadout)
+                val needed = measurer.measure(
+                    readoutText(hz, decimals), style.copy(fontSize = READOUT_MIN_SIZE), softWrap = false, maxLines = 1,
+                ).size.width
+                val room = with(LocalDensity.current) { (maxWidth - PILL_WIDTH * 2 - READOUT_PADDING * 2).roundToPx() }
+                if (needed <= room) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        decrease()
+                        HzReadout(title, hz, decimals, largeReadout, onEdit, Modifier.weight(1f))
+                        increase()
+                    }
+                } else {
+                    Column(Modifier.fillMaxWidth()) {
+                        HzReadout(title, hz, decimals, largeReadout, onEdit, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            decrease()
+                            increase()
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
             FrequencySlider(hz, min, max, decimals, "$title frequency", haptics, onHz)
