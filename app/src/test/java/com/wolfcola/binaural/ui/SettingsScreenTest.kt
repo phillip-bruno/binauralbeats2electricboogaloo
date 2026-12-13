@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.wolfcola.binaural.data.AppSettings
 import com.wolfcola.binaural.data.FreqMode
@@ -120,14 +121,20 @@ class SettingsScreenTest {
         node(hasText("The beats stop when another app plays audio.")).assertExists()
     }
 
+    /** The read-only dropdown field that shows the launch choice. */
+    private val isLaunchField = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+
     @Test fun launchWith() {
         show()
-        node(hasText("Healing") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
-            .assertIsSelected()
-        node(hasText("Last used sound")).performClick()
+        node(hasText("Healing") and isLaunchField).assertExists()
+        compose.onAllNodesWithText("Peak Focus").assertCountEquals(0)
+        node(hasText("Healing") and isLaunchField).performClick()
+        compose.onNodeWithText("Last used sound").performClick()
         assertEquals(LAUNCH_LAST_USED, s.launchPresetId)
-        node(hasText("Peak Focus")).performClick()
+        node(hasText("Last used sound") and isLaunchField).performClick()
+        compose.onNodeWithText("Peak Focus").performScrollTo().performClick()
         assertEquals("gamma", s.launchPresetId)
+        node(hasText("Peak Focus") and isLaunchField).assertExists()
     }
 
     @Test fun aboutShowsTheVersion() {

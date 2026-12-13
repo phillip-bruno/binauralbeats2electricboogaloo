@@ -33,10 +33,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -176,10 +182,11 @@ fun SettingsScreen(
             }
         }
 
-        section("Launch with")
-        item { LaunchRow("Last used sound", s.launchPresetId == LAUNCH_LAST_USED) { onUpdate { it.copy(launchPresetId = LAUNCH_LAST_USED) } } }
-        items(Presets.builtIn + s.userPresets, key = { "launch_" + it.id }) { p ->
-            LaunchRow(p.name, s.launchPresetId == p.id) { onUpdate { it.copy(launchPresetId = p.id) } }
+        item {
+            val choices = listOf(LAUNCH_LAST_USED to "Last used sound") + (Presets.builtIn + s.userPresets).map { it.id to it.name }
+            Labeled("Launch with") {
+                LaunchDropdown(choices, s.launchPresetId) { id -> onUpdate { it.copy(launchPresetId = id) } }
+            }
         }
 
         section("About")
@@ -247,17 +254,32 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChan
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LaunchRow(title: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(8.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge)
+private fun LaunchDropdown(choices: List<Pair<String, String>>, selectedId: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    // An id that no longer exists (a deleted user preset) launches the default preset, so show that.
+    val selectedName = (choices.firstOrNull { it.first == selectedId } ?: choices.first { it.first == Presets.default.id }).second
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = selectedName,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { (id, name) ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = { onSelect(id); expanded = false },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
     }
 }
 
