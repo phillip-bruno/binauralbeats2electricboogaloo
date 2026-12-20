@@ -55,6 +55,21 @@ class PresetsTest {
         assertEquals(last, s.copy(lastSound = last).launchSound())
     }
 
+    @Test fun builtInLaunchPresetKeepsLastGains() {
+        val last = SoundState(100.0, 104.0, 15, 25)
+        val s = AppSettings(launchPresetId = "super_deep_sleep", lastSound = last).launchSound()
+        val p = Presets.byId("super_deep_sleep")!!
+        assertEquals(SoundState.from(p).copy(leftGain = 15, rightGain = 25), s)
+        // No saved sound yet (first launch): the preset's own gain.
+        assertEquals(SoundState.from(p), AppSettings(launchPresetId = "super_deep_sleep").launchSound())
+    }
+
+    @Test fun userLaunchPresetRestoresItsSavedGains() {
+        val mine = Preset("user_1", "Mine", 200.0, 4.0, leftGain = 60, rightGain = 70)
+        val s = AppSettings(launchPresetId = "user_1", userPresets = listOf(mine), lastSound = SoundState(100.0, 104.0, 15, 25))
+        assertEquals(SoundState.from(mine), s.launchSound())
+    }
+
     @Test fun unknownLaunchPresetFallsBackToHealing() {
         assertEquals("healing", AppSettings(launchPresetId = "deleted").launchSound().presetId)
     }

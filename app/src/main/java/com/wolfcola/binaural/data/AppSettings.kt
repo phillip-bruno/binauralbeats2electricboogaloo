@@ -72,10 +72,15 @@ data class AppSettings(
     val mode: FreqMode get() = FreqMode.parse(freqMode)
     val otherAudioMode: OtherAudio get() = OtherAudio.parse(otherAudio)
 
-    /** The sound to load at launch: chosen preset, or last used. */
+    /**
+     * The sound to load at launch: chosen preset, or last used. Like picking a preset in the app,
+     * a built-in keeps your last volume; your own presets restore their saved gains.
+     */
     fun launchSound(): SoundState {
         if (launchPresetId == LAUNCH_LAST_USED) lastSound?.let { return it }
         val preset = Presets.byId(launchPresetId, userPresets) ?: Presets.default
-        return SoundState.from(preset)
+        val sound = SoundState.from(preset)
+        val last = lastSound
+        return if (preset.builtIn && last != null) sound.copy(leftGain = last.leftGain, rightGain = last.rightGain) else sound
     }
 }
