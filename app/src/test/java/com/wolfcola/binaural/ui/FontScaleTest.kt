@@ -11,6 +11,7 @@ import com.wolfcola.binaural.data.AppSettings
 import com.wolfcola.binaural.data.FreqMode
 import com.wolfcola.binaural.data.SoundState
 import com.wolfcola.binaural.ui.main.MainScreen
+import com.wolfcola.binaural.ui.settings.SettingsScreen
 import com.wolfcola.binaural.ui.testing.TestTheme
 import com.wolfcola.binaural.ui.testing.baseSettings
 import com.wolfcola.binaural.ui.testing.healing
@@ -95,5 +96,24 @@ class FontScaleTest {
         )
         assertFits("19999.999 Hz")
         assertFits("19988.888 Hz")
+    }
+
+    /** Settings titles can wrap, but each word must fit on a line and no text can lose height. */
+    @Config(qualifiers = "w360dp-h800dp", fontScale = 2.0f)
+    @Test fun doubleFontSettingsRowsDoNotClip() {
+        val s = baseSettings.copy(freqMode = FreqMode.INDEPENDENT.name)
+        compose.setContent { TestTheme(s) { SettingsScreen(s, "1.0.0", {}, {}) } }
+        val titles = listOf(
+            "Keep beat when one ear changes", "Link left and right gain", "− / + step", "Slider ranges", "Haptic feedback",
+            "Carrier + Beat", "Left / Right", "Launch with", "When other audio plays", "Wallpaper colors", "Pure black (AMOLED)", "Wave visualizer",
+            "Large readouts", "Decimal places", "About and safety",
+        )
+        for (title in titles) {
+            val layout = text(title).layout()
+            val longestWord = layout.multiParagraph.intrinsics.minIntrinsicWidth
+            assertTrue("'$title' breaks a word: needs ${longestWord}px, gets ${layout.size.width}px", longestWord <= layout.size.width + 0.5f)
+            assertFalse("'$title' is clipped vertically", layout.didOverflowHeight)
+        }
+        for (value in listOf("0.1 Hz", "Healing", "Keep")) assertFits(value)
     }
 }

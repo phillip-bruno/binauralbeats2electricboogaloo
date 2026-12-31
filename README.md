@@ -42,7 +42,7 @@ The app does not pre-render, download or save audio. Presets contain only freque
 
   In all three modes, the beats stop during phone calls and VoIP calls. The beats start again after the call.
 - Other settings: the − / + step, decimal places, slider ranges, keep the beat when one ear changes,
-  link the left and right gain, haptic feedback, pure black, dynamic color, accent color,
+  link the left and right gain, haptic feedback, pure black, wallpaper colors, accent color,
   the wave visualizer and large readouts.
 
 ## Requirements

@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -295,6 +296,18 @@ fun GainSlider(
     }
 }
 
+/** The outlined card that groups controls on the main screen and in Settings. */
+@Composable
+fun OutlinedPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    OutlinedCard(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth(),
+        content = content,
+    )
+}
+
 /** The mockup's "Left Wave"/"Right Wave" card (also used for Carrier and Beat). */
 @Composable
 fun WaveCard(
@@ -311,12 +324,7 @@ fun WaveCard(
     modifier: Modifier = Modifier,
     extra: @Composable () -> Unit = {},
 ) {
-    OutlinedCard(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth(),
-    ) {
+    OutlinedPanel(modifier) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
             val decrease = @Composable { StepperPill(R.drawable.ic_remove, "Decrease $title", { m -> onStep(-1, m) }, haptics) }
             val increase = @Composable { StepperPill(R.drawable.ic_add, "Increase $title", { m -> onStep(+1, m) }, haptics) }
